@@ -131,6 +131,11 @@ export interface SavedViews {
     query: Record<string, unknown>;
     storeUrl: string;
 }
+export interface TableCreateAction {
+    label: string;
+    href?: string;
+    disabled?: boolean;
+}
 export interface EmptyState {
     title?: string | null;
     message?: string | null;

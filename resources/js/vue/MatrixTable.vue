@@ -1,9 +1,12 @@
 <script setup lang="ts" generic="T extends { key: string }">
+import { router } from '@inertiajs/vue3';
+import EmptyState from '@workspace/EmptyState.vue';
 import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/ui';
 import { useSortableRows } from '@workspace/useSortableRows';
+import { useWorkspaceLanguage } from '@workspace/useWorkspaceLanguage';
 import { GripVertical } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
-import { useWorkspaceLanguage } from '@workspace/useWorkspaceLanguage';
+import type { TableCreateAction } from './types';
 const { t } = useWorkspaceLanguage();
 const props = withDefaults(
     defineProps<{
@@ -13,10 +16,23 @@ const props = withDefaults(
         sortable?: boolean;
         disabled?: boolean;
         empty?: string;
+        emptyTitle?: string;
+        emptyCreate?: TableCreateAction;
     }>(),
-    { sortable: false, disabled: false, empty: 'No records found.' },
+    {
+        sortable: false,
+        disabled: false,
+        empty: 'Records will appear here when they are added.',
+        emptyTitle: 'No records yet',
+        emptyCreate: undefined,
+    },
 );
-const emit = defineEmits<{ 'update:rows': [rows: T[]] }>();
+const emit = defineEmits<{ 'update:rows': [rows: T[]]; create: [] }>();
+function create(): void {
+    if (!props.emptyCreate || props.emptyCreate.disabled || props.disabled) return;
+    if (props.emptyCreate.href) router.visit(props.emptyCreate.href);
+    else emit('create');
+}
 const root = ref<HTMLElement>();
 const container = computed(() => (props.sortable ? (root.value?.querySelector('tbody') ?? undefined) : undefined));
 const rows = computed({ get: () => props.rows, set: (value: T[]) => emit('update:rows', value) });
@@ -26,7 +42,28 @@ function cellValue(row: T, column: string): unknown {
 const { message, keyboard } = useSortableRows(container, rows, { disabled: () => props.disabled || !props.sortable, key: (row) => row.key });
 </script>
 <template>
+    <EmptyState
+        v-if="!rows.length && !sortable"
+        :title="emptyTitle"
+        :description="empty"
+        :action="emptyCreate ? { ...emptyCreate, disabled: emptyCreate.disabled || disabled } : undefined"
+        @action="create"
+    >
+        <template
+            v-if="$slots['empty-actions']"
+            #actions
+        >
+            <slot name="empty-actions" />
+        </template>
+        <template
+            v-if="$slots['empty-details']"
+            #details
+        >
+            <slot name="empty-details" />
+        </template>
+    </EmptyState>
     <div
+        v-else
         ref="root"
         class="it-matrix min-w-0 rounded-2xl p-2 pt-0"
     >

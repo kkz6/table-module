@@ -1,9 +1,12 @@
 <script setup lang="ts" generic="T extends object">
+import EmptyState from '@workspace/EmptyState.vue';
 import FormDialog from '@workspace/FormDialog.vue';
 import { Button, Checkbox, Table as ShadcnTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/ui';
+import { useWorkspaceLanguage } from '@workspace/useWorkspaceLanguage';
 import { Download, Loader2, SearchX, X } from 'lucide-vue-next';
 import { computed, getCurrentInstance, ref, toRef, type Component } from 'vue';
 import CellValue from './CellValue.vue';
+import { isEmptyCollection } from './emptyState';
 import ExportDialog from './ExportDialog.vue';
 import Icon from './Icon.vue';
 import Pagination from './Pagination.vue';
@@ -11,24 +14,33 @@ import RowActions from './RowActions.vue';
 import { rowKey } from './state';
 import TableHeaderDropdown from './TableHeaderDropdown.vue';
 import TableToolbar from './TableToolbar.vue';
-import type { Key, TableAction, TableColumn, TableResource, TableRowData, TableUrl } from './types';
+import type { Key, TableAction, TableColumn, TableCreateAction, TableResource, TableRowData, TableUrl } from './types';
 import { useActions, type ActionContext } from './useActions';
 import { useSticky } from './useSticky';
 import { useTable } from './useTable';
-import { useWorkspaceLanguage } from '@workspace/useWorkspaceLanguage';
 const { t } = useWorkspaceLanguage();
 const props = withDefaults(
     defineProps<{
         resource: TableResource<T>;
         emptyTitle?: string;
         emptyDescription?: string;
+        emptyIcon?: Component;
+        emptyCreate?: TableCreateAction;
         iconResolver?: (name: string) => Component | undefined;
         showToolbar?: boolean;
     }>(),
-    { emptyTitle: 'No results', emptyDescription: 'Try adjusting your search or filters.', iconResolver: undefined, showToolbar: true },
+    {
+        emptyTitle: 'No records yet',
+        emptyDescription: 'Records added to this workspace will appear here.',
+        emptyIcon: undefined,
+        emptyCreate: undefined,
+        iconResolver: undefined,
+        showToolbar: true,
+    },
 );
 const emit = defineEmits<{
     rowClick: [item: T, column?: TableColumn];
+    create: [];
     actionSuccess: [action: TableAction, keys: Key[]];
     actionError: [action: TableAction, keys: Key[], error: unknown];
     customAction: [action: TableAction, keys: Key[], finish: () => void, item?: TableRowData];
@@ -62,6 +74,12 @@ const sticky = useSticky(root, visible, pinned, selectable);
 const exports = computed(() => (props.resource.exports ?? []).filter((item) => item.authorized !== false));
 const filtered = computed(() => !!table.state.value.search || Object.values(table.state.value.filters).some((filter) => filter.enabled));
 const allPage = computed(() => actions.eligible.value.length > 0 && actions.eligible.value.every((row) => actions.isSelected(row)));
+const initialEmpty = computed(() => isEmptyCollection(props.resource, table.state.value));
+function create(): void {
+    if (!props.emptyCreate || props.emptyCreate.disabled || busy.value) return;
+    if (props.emptyCreate.href) actions.visit({ url: props.emptyCreate.href });
+    else emit('create');
+}
 const empty = computed(() => (props.resource.emptyState && typeof props.resource.emptyState === 'object' ? props.resource.emptyState : undefined));
 const cellClass = (column: TableColumn) => [
     column.cellClass,
@@ -112,8 +130,54 @@ defineExpose({ table, actions });
         class="it-wrapper relative min-w-0"
         :aria-busy="busy"
     >
+        <EmptyState
+            v-if="initialEmpty"
+            :title="empty?.title || emptyTitle"
+            :description="empty?.message || emptyDescription"
+            :icon="empty?.icon === false ? false : emptyIcon"
+            :action="emptyCreate ? { ...emptyCreate, disabled: emptyCreate.disabled || busy } : undefined"
+            @action="create"
+        >
+            <template
+                v-if="$slots['empty-details']"
+                #details
+            >
+                <slot name="empty-details" />
+            </template>
+            <template
+                v-if="typeof empty?.icon === 'string'"
+                #icon
+            >
+                <Icon
+                    :name="empty.icon"
+                    :resolver="iconResolver"
+                    class="size-5"
+                />
+            </template>
+            <template
+                v-if="empty?.actions?.some((action) => !action.hidden) || $slots['empty-actions']"
+                #actions
+            >
+                <Button
+                    v-for="action in (empty?.actions ?? []).filter((action) => !action.hidden)"
+                    :key="action.label"
+                    :variant="action.variant ?? 'outline'"
+                    :disabled="action.disabled || busy"
+                    @click="actions.visit(action)"
+                >
+                    <Icon
+                        v-if="action.icon"
+                        :name="action.icon"
+                        :resolver="iconResolver"
+                        class="size-4"
+                    />
+                    {{ t(action.label) }}
+                </Button>
+                <slot name="empty-actions" />
+            </template>
+        </EmptyState>
         <TableToolbar
-            v-if="showToolbar"
+            v-if="showToolbar && !initialEmpty"
             :resource="resource"
             :state="table.state.value"
             :busy="busy"
@@ -133,6 +197,7 @@ defineExpose({ table, actions });
             />
         </TableToolbar>
         <div
+            v-if="!initialEmpty"
             class="it-table-frame relative rounded-2xl px-2 pb-0"
             :class="{ 'mt-4': showToolbar, 'opacity-60': busy, 'pt-2': !resource.results.data.length, 'pb-2': !resource.pagination }"
         >
@@ -213,8 +278,8 @@ defineExpose({ table, actions });
                                     v-else-if="empty?.icon !== false"
                                     class="text-muted-foreground mb-2 size-7"
                                 />
-                                <p class="font-medium">{{ t(empty?.title || emptyTitle) }}</p>
-                                <p class="text-muted-foreground text-sm whitespace-normal">{{ t(empty?.message || emptyDescription) }}</p>
+                                <p class="font-medium">{{ t('No results') }}</p>
+                                <p class="text-muted-foreground text-sm whitespace-normal">{{ t('Try adjusting your search or filters.') }}</p>
                                 <Button
                                     v-if="filtered"
                                     variant="outline"
