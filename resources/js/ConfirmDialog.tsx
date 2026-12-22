@@ -1,5 +1,5 @@
 import { Button } from '@shared/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@shared/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@shared/components/ui/dialog';
 import { cn } from '@shared/lib/utils';
 import React from 'react';
 import type { ConfirmActionDialogProps, ConfirmDialogProps } from './types';
@@ -11,7 +11,7 @@ export default function ConfirmDialog({
     confirmButton,
     cancelButton = false,
     show,
-    variant = 'primary',
+    variant = null,
     customVariantClass = '',
     onCancel,
     onConfirm = null,
@@ -25,8 +25,8 @@ export default function ConfirmDialog({
             <DialogContent className={cn('gap-3 p-5 sm:max-w-[425px]', dialogClassName, overlayClassName)}>
                 <DialogHeader className="text-left">
                     <DialogTitle>{title}</DialogTitle>
+                    {message && <DialogDescription>{message}</DialogDescription>}
                 </DialogHeader>
-                <p className="text-muted-foreground">{message}</p>
                 <DialogFooter className="mt-4">
                     {cancelButton !== false && (
                         <DialogClose asChild>
@@ -35,7 +35,12 @@ export default function ConfirmDialog({
                             </Button>
                         </DialogClose>
                     )}
-                    <Button type="button" variant={variant} className={cn(customVariantClass)} onClick={onConfirm || undefined}>
+                    <Button
+                        type="button"
+                        variant={variant === 'danger' ? 'destructive' : (variant ?? 'default')}
+                        className={cn(customVariantClass)}
+                        onClick={onConfirm || undefined}
+                    >
                         {confirmButton}
                     </Button>
                 </DialogFooter>

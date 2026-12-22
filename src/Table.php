@@ -896,6 +896,12 @@ abstract class Table implements Arrayable
         return [];
     }
 
+    /** @return array<string, int> Counts keyed by tab value, with per-tab resolvers as fallback. */
+    protected function tabCounts(Builder $query): array
+    {
+        return [];
+    }
+
     public function buildTabs(): array
     {
         $tabs=$this->tabs();
@@ -908,7 +914,9 @@ abstract class Table implements Arrayable
         $builder->applySearch($query);
         $builder->applyFilter($query, $managed);
 
-        return array_map(fn (Tab $tab) => $tab->toArray($query), $tabs);
+        $counts = $this->tabCounts(clone $query);
+
+        return array_map(fn (Tab $tab) => $tab->toArray($query, $counts[$tab->value] ?? null), $tabs);
     }
 
     public function buildViews(): ?Views
@@ -939,7 +947,7 @@ abstract class Table implements Arrayable
         if (in_array(\Illuminate\Database\Eloquent\SoftDeletes::class, class_uses_recursive($base->getModel()), true)) {
             $base->withTrashed();
         }
-        $hasRecords = $base->exists();
+        $hasRecords = $paginator->count() > 0 || $base->exists();
 
         // A unified way to determine if the current page is the first or last page.
         $results['on_first_page'] = $paginator->onFirstPage();
