@@ -1,41 +1,59 @@
-import * as LucideIcons from 'lucide-react';
+import {
+    Archive,
+    ArchiveRestore,
+    ArrowRight,
+    CheckCircle2,
+    Circle,
+    CircleCheck,
+    CircleX,
+    CreditCard,
+    Download,
+    ExternalLink,
+    Eye,
+    FilePenLine,
+    LayoutGrid,
+    Mail,
+    MailOpen,
+    Pencil,
+    RefreshCw,
+    RotateCcw,
+    Trash,
+    Trash2,
+} from 'lucide-react';
 import type { IconComponent, IconInput, IconResolver } from './types';
 
-// Icon resolver that works with Lucide icons
+// Normalize aliases such as RotateCcw and rotate-ccw without bundling every Lucide export.
+const icons = new Map(
+    Object.entries({
+        Archive,
+        ArchiveRestore,
+        ArrowRight,
+        CheckCircle2,
+        Circle,
+        CircleCheck,
+        CircleX,
+        CreditCard,
+        Download,
+        ExternalLink,
+        Eye,
+        FilePenLine,
+        LayoutGrid,
+        Mail,
+        MailOpen,
+        Pencil,
+        RefreshCw,
+        RotateCcw,
+        Trash,
+        Trash2,
+    }).map(([name, icon]) => [name.toLowerCase(), icon]),
+);
 let customIconResolver: IconResolver | null = null;
 
-export const setIconResolver = (resolver: IconResolver): void => {
+export const setIconResolver = (resolver: IconResolver | null): void => {
     customIconResolver = resolver;
 };
 
-export const resolveIcon = (iconName: IconInput, context?: any): IconComponent | null => {
-    // If custom resolver is set, use it first
-    if (customIconResolver && typeof iconName === 'string') {
-        const customIcon = customIconResolver(iconName, context);
-        if (customIcon) return customIcon;
-    }
-
-    // Default: resolve from Lucide icons
-    if (typeof iconName === 'string') {
-        // Convert common icon names to PascalCase for Lucide
-        const pascalCaseName = iconName
-            .split(/[-_\s]/)
-            .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-            .join('');
-
-        // Try to find the icon in Lucide
-        const LucideIcon = (LucideIcons as any)[pascalCaseName] || (LucideIcons as any)[iconName];
-
-        if (LucideIcon) {
-            return LucideIcon as IconComponent;
-        }
-    }
-
-    // If icon is already a component, return it
-    if (typeof iconName === 'function' || (iconName && typeof iconName === 'object')) {
-        return iconName as IconComponent;
-    }
-
-    // Fallback to a default icon or null
-    return LucideIcons.Circle || null;
+export const resolveIcon = (iconName: IconInput, context?: unknown): IconComponent => {
+    if (typeof iconName !== 'string') return iconName ?? Circle;
+    return customIconResolver?.(iconName, context) ?? icons.get(iconName.replace(/[-_\s]/g, '').toLowerCase()) ?? Circle;
 };

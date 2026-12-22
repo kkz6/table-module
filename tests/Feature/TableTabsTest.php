@@ -101,3 +101,21 @@ test('named table views stay within their own query namespace', function () {
     $data = ScopedTabFixture::make()->as('secondary')->setRequest(Request::create('/', parameters: ['view'=>'all', 'secondary'=>['view'=>'paused']]))->toArray();
     expect($data['results']['total'])->toBe(1)->and($data['results']['data'][0]['name'])->toBe('Visible paused');
 });
+
+class GroupedTabFixture extends ScopedTabFixture
+{
+    protected function tabCounts(Builder $query): array
+    {
+        $counts = $query->select('name')->selectRaw('COUNT(*) AS total')->groupBy('name')->pluck('total', 'name');
+
+        return ['all' => (int) $counts->sum(), 'active' => (int) $counts->get('Visible active', 0)];
+    }
+}
+
+test('batch counts respect search, retain zero matches and fall back for custom tabs', function () {
+    tabFixtureRecords();
+    $request = Request::create('/', parameters: ['search' => 'paused']);
+    $data    = GroupedTabFixture::make()->setRequest($request)->toArray();
+    expect(array_column($data['tabs'], 'count'))->toBe([1, 0, 1])
+        ->and($data['hasRecords'])->toBeTrue();
+});

@@ -45,8 +45,12 @@ class Tab
         return $this;
     }
 
-    public function toArray(Builder $query): array
+    public function toArray(Builder $query, ?int $count = null): array
     {
-        return ['value'=>$this->value, 'label'=>$this->label, 'filters'=>$this->filters, 'icon'=>$this->icon, 'tone'=>$this->tone, 'count'=>$this->countUsing ? max(0, (int) ($this->countUsing)(clone $query)) : null];
+        if ($count === null && $this->countUsing) {
+            $count = (int) ($this->countUsing)(clone $query);
+        }
+
+        return ['value'=>$this->value, 'label'=>$this->label, 'filters'=>$this->filters, 'icon'=>$this->icon, 'tone'=>$this->tone, 'count'=>$count === null ? null : max(0, $count)];
     }
 }
